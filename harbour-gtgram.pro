@@ -295,6 +295,10 @@ gtgram_voicecalls {
         bundledlibs.files = $$files($$PWD/bundledlibs/$${TARGET_ARCHITECTURE}/*.so.*)
         bundledlibs.path = /usr/share/$${TARGET}/lib
         INSTALLS += bundledlibs
+        # Their licenses (LGPL for FFmpeg, BSD for the rest) have to ship with them
+        bundledlicenses.files = $$PWD/bundledlibs/licenses
+        bundledlicenses.path = /usr/share/$${TARGET}
+        INSTALLS += bundledlicenses
 
         # Restarts voicecall-manager after install so it picks up
         # voicecallplugin/ (built and packaged separately - see rpm/*.spec).
