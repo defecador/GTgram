@@ -25,11 +25,13 @@ var tdLibWrapper;
 var appNotification;
 var pageStack;
 var joinChatDialogUrl;
+var openLinkDialogUrl;
 function setGlobals(globals) {
     tdLibWrapper = globals.tdLibWrapper;
     appNotification = globals.appNotification;
     pageStack = globals.pageStack;
     joinChatDialogUrl = globals.joinChatDialogUrl;
+    openLinkDialogUrl = globals.openLinkDialogUrl;
 }
 
 // A link's URL ends up inside a double-quoted href attribute of the message's
@@ -37,6 +39,39 @@ function setGlobals(globals) {
 // of the URL be read as markup, so percent-encode it as URLs do anyway.
 function escapeHref(url) {
     return String(url).replace(/"/g, "%22");
+}
+
+// A text link shows other text than where it leads. Unless the text is the
+// address itself, its href is marked so that handleLink shows the address
+// and asks before opening it, as other Telegram apps do.
+var HIDDEN_LINK_PREFIX = "hiddenlink:";
+function normalizeLinkForComparison(link) {
+    return String(link).trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+}
+function textUrlHref(url, shownText) {
+    if (normalizeLinkForComparison(url) === normalizeLinkForComparison(shownText)) {
+        return escapeHref(url);
+    }
+    return HIDDEN_LINK_PREFIX + encodeURIComponent(url);
+}
+
+// Links to Telegram itself stay in the app, everything else leaves it
+function isTelegramLink(link) {
+    var tMePrefix = tdLibWrapper.getOptionString("t_me_url");
+    var tMePrefixHttp = tMePrefix.replace('https', 'http');
+    return link.indexOf(tMePrefix) === 0 || link.indexOf(tMePrefixHttp) === 0
+            || link.indexOf("tg://") === 0;
+}
+
+// Shows where a link leads and opens it only once that is accepted
+function confirmOpenLink(link) {
+    if (isTelegramLink(link)) {
+        return handleLink(link);
+    }
+    Debug.log("Asking before opening link: ", link);
+    if (pageStack && openLinkDialogUrl) {
+        pageStack.push(openLinkDialogUrl, { link: link });
+    }
 }
 
 // Joining a chat can't be undone silently (the other members see it), so a
@@ -431,7 +466,7 @@ function enhanceMessageText(formattedText, ignoreEntities) {
             break;
             case "textEntityTypeTextUrl":
                 messageInsertions.push(
-                    { offset: entity.offset, insertionString: "<a href=\"" + escapeHref(entity.type.url) + "\">", removeLength: 0 },
+                    { offset: entity.offset, insertionString: "<a href=\"" + textUrlHref(entity.type.url, messageText.substring(entity.offset, ( entity.offset + entity.length ))) + "\">", removeLength: 0 },
                     { offset: (entity.offset + entity.length), insertionString: "</a>", removeLength: 0 }
                 );
             break;
@@ -494,6 +529,10 @@ function handleTMeLink(link, usedPrefix) {
 function handleLink(link) {
     var tMePrefix = tdLibWrapper.getOptionString("t_me_url");
     var tMePrefixHttp = tMePrefix.replace('https', 'http');
+
+    if (link.indexOf(HIDDEN_LINK_PREFIX) === 0) {
+        return confirmOpenLink(decodeURIComponent(link.substring(HIDDEN_LINK_PREFIX.length)));
+    }
 
     // Checking if we have a direct message link...
     Debug.log("URL open requested: " + link);

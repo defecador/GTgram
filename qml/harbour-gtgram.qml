@@ -168,7 +168,8 @@ ApplicationWindow
             tdLibWrapper: tdLibWrapper,
             appNotification: appNotification,
             pageStack: pageStack,
-            joinChatDialogUrl: Qt.resolvedUrl("pages/JoinChatDialog.qml")
+            joinChatDialogUrl: Qt.resolvedUrl("pages/JoinChatDialog.qml"),
+            openLinkDialogUrl: Qt.resolvedUrl("pages/OpenLinkDialog.qml")
         });
     }
 
