@@ -166,7 +166,10 @@ ApplicationWindow
     Component.onCompleted: {
         Functions.setGlobals({
             tdLibWrapper: tdLibWrapper,
-            appNotification: appNotification
+            appNotification: appNotification,
+            pageStack: pageStack,
+            joinChatDialogUrl: Qt.resolvedUrl("pages/JoinChatDialog.qml"),
+            openLinkDialogUrl: Qt.resolvedUrl("pages/OpenLinkDialog.qml")
         });
     }
 

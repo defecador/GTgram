@@ -4,6 +4,23 @@
 # * date Author's Name <author's email> version-release
 # - Summary of changes
 
+* Tue Dec 08 2026 Guillermo Torres <guillermo.torresbelando@mailfence.com> 0.18-67
+- Ask before joining a chat from an invite link (tapped, or opened by a web
+  page or another app); t.me/+ invite links go straight to TDLib instead of
+  fetching the t.me web page
+- Don't open file: links from messages
+- Percent-encode quotes in link URLs so they can't break the message markup
+- Update rlottie with two more memory-safety fixes for animated stickers
+- Recognize own messages for accounts with user IDs beyond 32 bits, from
+  Fernschreiber
+- Show where hidden text links and link buttons lead before opening them
+- Keep the unread reaction count of chats up to date, from Fernschreiber
+- Read reactions once the chat has been read, from Fernschreiber
+- Load link previews that arrive after the message, from Fernschreiber
+- Keep privacy exceptions when changing a privacy setting, and offer the
+  bio, birthdate and call settings, from Fernschreiber
+- Ship the licenses of the bundled call libraries
+
 * Sun Sep 27 2026 Guillermo Torres <guillermo.torresbelando@mailfence.com> 0.18-60
 - Fix reaction notifications: build them from TDLib's unread reactions
   (TDLib has no push reaction notification without a push service)
