@@ -39,7 +39,7 @@ Page {
     // via "Next unread chat") must not be taken for ours: they would mark this page
     // as initialized, so chatModel.initialize() was skipped and it stayed loading.
     property bool modelInitialized: false;
-    readonly property int myUserId: tdLibWrapper.getUserInformation().id;
+    readonly property double myUserId: tdLibWrapper.getUserInformation().id;
     property var chatInformation;
     property var secretChatDetails;
     property alias chatPicture: chatPictureThumbnail.photoData
