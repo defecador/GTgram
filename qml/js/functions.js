@@ -23,9 +23,29 @@
 
 var tdLibWrapper;
 var appNotification;
+var pageStack;
+var joinChatDialogUrl;
 function setGlobals(globals) {
     tdLibWrapper = globals.tdLibWrapper;
     appNotification = globals.appNotification;
+    pageStack = globals.pageStack;
+    joinChatDialogUrl = globals.joinChatDialogUrl;
+}
+
+// A link's URL ends up inside a double-quoted href attribute of the message's
+// styled text. A quote in it would end the attribute early and let the rest
+// of the URL be read as markup, so percent-encode it as URLs do anyway.
+function escapeHref(url) {
+    return String(url).replace(/"/g, "%22");
+}
+
+// Joining a chat can't be undone silently (the other members see it), so a
+// tapped invite link - or one another app opens - asks first.
+function confirmJoinChat(inviteLink) {
+    Debug.log("Asking before joining chat: ", inviteLink);
+    if (pageStack && joinChatDialogUrl) {
+        pageStack.push(joinChatDialogUrl, { inviteLink: inviteLink });
+    }
 }
 function formatUnreadCount(value) {
     if(value < 1000) {
@@ -351,7 +371,7 @@ function enhanceMessageText(formattedText, ignoreEntities) {
             break;
             case "textEntityTypeUrl":
                 messageInsertions.push(
-                    { offset: entity.offset, insertionString: "<a href=\"" + messageText.substring(entity.offset, ( entity.offset + entity.length )) + "\">", removeLength: 0 },
+                    { offset: entity.offset, insertionString: "<a href=\"" + escapeHref(messageText.substring(entity.offset, ( entity.offset + entity.length ))) + "\">", removeLength: 0 },
                     { offset: (entity.offset + entity.length), insertionString: "</a>", removeLength: 0 }
                 );
             break;
@@ -411,7 +431,7 @@ function enhanceMessageText(formattedText, ignoreEntities) {
             break;
             case "textEntityTypeTextUrl":
                 messageInsertions.push(
-                    { offset: entity.offset, insertionString: "<a href=\"" + entity.type.url + "\">", removeLength: 0 },
+                    { offset: entity.offset, insertionString: "<a href=\"" + escapeHref(entity.type.url) + "\">", removeLength: 0 },
                     { offset: (entity.offset + entity.length), insertionString: "</a>", removeLength: 0 }
                 );
             break;
@@ -452,13 +472,14 @@ function enhanceMessageText(formattedText, ignoreEntities) {
 }
 
 function handleTMeLink(link, usedPrefix) {
+    var plusIndex = link.indexOf("/+");
     if (link.indexOf("joinchat") !== -1) {
-        Debug.log("Joining Chat: ", link);
-        tdLibWrapper.joinChatByInviteLink(link);
-        // Do the necessary stuff to open the chat if successful
-        // Fail with nice error message if it doesn't work
-    } else if (link.indexOf("/+") !== -1) {
-        // Can't handle t.me/+... links directly, try to parse the Telegram page...
+        confirmJoinChat(link);
+    } else if (plusIndex !== -1 && !/^\d+$/.test(link.substring(plusIndex + 2))) {
+        // t.me/+<hash> is an invite link, which TDLib takes as it is
+        confirmJoinChat(link);
+    } else if (plusIndex !== -1) {
+        // t.me/+<phone number>: try to parse the Telegram page...
         tdLibWrapper.getPageSource(link);
     } else {
         Debug.log("Search public chat: ", link.substring(usedPrefix.length));
@@ -476,8 +497,10 @@ function handleLink(link) {
 
     // Checking if we have a direct message link...
     Debug.log("URL open requested: " + link);
-    if ( (link.indexOf(tMePrefix) === 0 && link.substring(tMePrefix.length).indexOf("/") > 0) ||
-         (link.indexOf(tMePrefixHttp) === 0 && link.substring(tMePrefixHttp.length).indexOf("/") > 0) ||
+    // t.me/joinchat/<hash> has a slash too, but it is an invite link
+    var isJoinChatLink = link.indexOf(tMePrefix + "joinchat/") === 0 || link.indexOf(tMePrefixHttp + "joinchat/") === 0;
+    if ( (!isJoinChatLink && link.indexOf(tMePrefix) === 0 && link.substring(tMePrefix.length).indexOf("/") > 0) ||
+         (!isJoinChatLink && link.indexOf(tMePrefixHttp) === 0 && link.substring(tMePrefixHttp.length).indexOf("/") > 0) ||
           link.indexOf("tg://privatepost") === 0 ||
           ( link.indexOf("tg://resolve") === 0 && link.indexOf("post") > 0 ) ) {
         Debug.log("Using message link info for: " + link);
@@ -499,7 +522,7 @@ function handleLink(link) {
     } else if (link.indexOf("tg://") === 0) {
         Debug.log("Special TG link: ", link);
         if (link.indexOf("tg://join?invite=") === 0) {
-            tdLibWrapper.joinChatByInviteLink(tMePrefix + "joinchat/" + link.substring(17));
+            confirmJoinChat(tMePrefix + "joinchat/" + link.substring(17));
         } else if (link.indexOf("tg://resolve?domain=") === 0) {
             tdLibWrapper.searchPublicChat(link.substring(20), true);
         }
@@ -512,6 +535,11 @@ function handleLink(link) {
             handleTMeLink(link, tMePrefixHttp);
         } else {
             Debug.log("Trying to open URL externally: " + link)
+            if (/^\s*file:/i.test(link)) {
+                // Message links must not open files on the device
+                Debug.log("Refusing to open local file link: " + link);
+                return;
+            }
             if (link.indexOf("://") === -1) {
                 Qt.openUrlExternally("https://" + link)
             } else {

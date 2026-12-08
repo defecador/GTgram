@@ -1159,6 +1159,21 @@
     </message>
 </context>
 <context>
+    <name>JoinChatDialog</name>
+    <message>
+        <source>Join chat?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This invite link adds you to the group or channel, and its members can see that you joined.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MessageContact</name>
     <message>
         <source>Contact saved to address book</source>
